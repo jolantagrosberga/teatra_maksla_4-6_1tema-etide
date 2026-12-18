@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="lv">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Soliņa spēle</title>
+<style>
+  :root{
+    --bg:#F1F4F8; --card:#FFFFFF; --line:#DCE3EC; --chip:#EEF2F8; --chipline:#D5DCE8;
+    --navy:#2F3E5C; --text:#2F3E5C; --muted:#6B7690;
+    --p1:#64A6BD; --p2:#90A8C3; --p3:#ADA7C9; --p4:#D7B9D5; --p5:#F4CAE0;
+    --shadow:0 .6cqh 2.4cqh rgba(47,62,92,.10);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;background:#E6EBF2;color:var(--text);font-family:Candara,Aptos,"Segoe UI",Arial,sans-serif;overflow:hidden}
+  body{display:flex;align-items:center;justify-content:center}
+  .stage{width:min(100vw,calc(100vh*16/9));aspect-ratio:16/9;background:var(--bg);container-type:size;position:relative;display:grid;grid-template-rows:10cqh 1fr 6.5cqh;overflow:hidden}
+  button{font-family:inherit;color:var(--text);cursor:pointer;border:none;border-radius:1.4cqh;touch-action:manipulation}
+  button:focus-visible{outline:.45cqh solid var(--p1);outline-offset:.3cqh}
+
+  /* Galvene */
+  .top{background:var(--card);border-bottom:.2cqh solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 2.4cqh;gap:2cqh}
+  .brand{display:flex;align-items:center;gap:2cqh}
+  .pdots{display:flex;gap:.8cqh}
+  .pdots i{width:2.2cqh;height:2.2cqh;border-radius:50%;display:block}
+  .title{font-size:4cqh;font-weight:700;color:var(--navy);line-height:1.1}
+  .subline{font-size:2cqh;color:var(--muted)}
+  .tools{display:flex;gap:1cqh}
+  .chip{background:var(--chip);border:.2cqh solid var(--chipline);font-size:2.4cqh;font-weight:700;padding:0 2cqh;min-height:44px;height:6.2cqh}
+  .chip.on{background:var(--navy);border-color:var(--navy);color:#fff}
+  .chip[aria-pressed="false"]{color:var(--muted)}
+
+  /* Kājene */
+  .foot{display:flex;align-items:center;justify-content:space-between;padding:0 2.4cqh;position:relative;z-index:61}
+  .author{font-size:2cqh;color:var(--muted)}
+  .fsbtn{background:var(--card);border:.2cqh solid var(--chipline);font-size:2.2cqh;font-weight:700;padding:0 2cqh;min-height:44px;height:5.2cqh}
+
+  /* Sākumekrāns */
+  .start{position:absolute;inset:0 0 6.5cqh 0;z-index:60;background:var(--bg);display:grid;grid-template-columns:47cqw 1fr;gap:3cqw;align-items:center;padding:3cqh 4cqw}
+  .start.hide{display:none}
+  .preview{background:var(--card);border-radius:2.4cqh;box-shadow:var(--shadow);border:.2cqh solid var(--line);height:84cqh;position:relative;overflow:hidden;display:flex;flex-direction:column;padding:2.4cqh 2.6cqh}
+  .pvhead{display:flex;justify-content:space-between;font-size:1.8cqh;letter-spacing:.14em;color:var(--muted);font-weight:700}
+  .pvbody{flex:1;display:flex;align-items:center;justify-content:center}
+  .startcard{background:var(--card);border-radius:2.4cqh;box-shadow:var(--shadow);border:.2cqh solid var(--line);padding:4.5cqh 4cqh}
+  .sicon{width:11cqh;height:11cqh;border-radius:2.4cqh;background:linear-gradient(135deg,var(--p1),var(--p3));display:flex;align-items:center;justify-content:center;color:#fff;font-size:6cqh;margin-bottom:2.4cqh}
+  .ssub{font-size:2.2cqh;color:var(--muted)}
+  .stitle{font-size:6.6cqh;font-weight:800;color:var(--navy);margin:.6cqh 0 1.6cqh;line-height:1.05}
+  .stext{font-size:3cqh;line-height:1.35;margin-bottom:1.6cqh}
+  .shint{font-size:2cqh;color:var(--muted);line-height:1.4;margin-bottom:3cqh}
+  .sgo{background:var(--navy);color:#fff;font-size:3.6cqh;font-weight:800;padding:0 6cqh;height:9cqh;border-radius:5cqh;box-shadow:0 .8cqh 1.8cqh rgba(47,62,92,.25)}
+
+  /* Tumšais ekrāns */
+  .darkscreen{position:fixed;inset:0;background:#000;display:none;z-index:80;cursor:pointer}
+  .darkscreen.show{display:block}
+  .darkscreen .dtime{position:absolute;right:3vmin;bottom:3vmin;color:#3c3c3c;font-size:6vmin;font-variant-numeric:tabular-nums}
+  .darkscreen .dhint{position:absolute;left:3vmin;bottom:3vmin;color:#2e2e2e;font-size:2.4vmin}
+
+  /* Palīdzība un paziņojums */
+  .help{position:absolute;inset:10cqh 0 6.5cqh 0;background:rgba(241,244,248,.98);z-index:40;display:none;padding:4cqh 7cqw;overflow:auto}
+  .help.show{display:block}
+  .help h2{font-size:4.6cqh;color:var(--navy);margin-bottom:2cqh}
+  .help li{font-size:3cqh;line-height:1.45;margin-bottom:1cqh}
+  .help ul{padding-left:3cqw}
+  .help kbd{background:var(--chip);border:.15cqh solid var(--chipline);border-radius:.6cqh;padding:.1cqh .8cqh;font-family:inherit}
+  .close{position:absolute;top:3cqh;right:3cqw;background:var(--navy);color:#fff;font-size:2.8cqh;font-weight:700;padding:0 3cqh;min-height:44px;height:6.5cqh}
+  .toast{position:absolute;left:50%;top:13cqh;transform:translateX(-50%);background:var(--navy);color:#fff;padding:1.5cqh 3cqh;font-size:2.8cqh;border-radius:1.4cqh;display:none;z-index:90;max-width:80cqw;text-align:center}
+  .toast.show{display:block}
+
+  
+  :root{ --ca:#2E5C8A; --cb:#B3262E; --c-tempo:#C75000; }
+  .main{display:grid;grid-template-columns:1fr 1.15fr 1fr;grid-template-rows:1fr 11cqh;gap:1.8cqh;padding:2.2cqh 2.4cqh 1cqh;min-height:0}
+  .who{background:var(--card);border:.2cqh solid var(--line);border-radius:2.4cqh;box-shadow:var(--shadow);display:flex;flex-direction:column;overflow:hidden;min-height:0;position:relative}
+  .who .lab{padding:1.6cqh 2cqh;font-size:2.6cqh;font-weight:800;letter-spacing:.12em;color:#fff;background:var(--cc)}
+  .who .body{flex:1;display:flex;flex-direction:column;justify-content:center;gap:1.4cqh;padding:2cqh 2.4cqh;min-height:0}
+  .who .k{font-size:2.1cqh;letter-spacing:.14em;color:var(--muted);font-weight:800}
+  .who .g{font-size:4cqh;font-weight:800;color:var(--navy);line-height:1.2}
+  .who .t{font-size:3.4cqh;font-weight:800;color:var(--cc)}
+  .who .cover{position:absolute;left:0;right:0;top:6.2cqh;bottom:9cqh;display:none;align-items:center;justify-content:center;flex-direction:column;gap:1.4cqh;background:repeating-linear-gradient(45deg,#E4EEF4 0 2cqh,#F6E6EF 2cqh 4cqh)}
+  .who .cover b{font-size:13cqh;color:var(--navy);line-height:1}
+  .who .cover span{font-size:2.4cqh;font-weight:800;background:rgba(255,255,255,.9);padding:.8cqh 1.6cqh;border-radius:1cqh}
+  .who.hid .cover{display:flex}
+  .who .btns{display:grid;grid-template-columns:1fr 1fr;gap:1cqh;padding:0 1.6cqh 1.6cqh}
+  .who .btns button{background:var(--chip);border:.2cqh solid var(--chipline);font-size:2.3cqh;font-weight:700;min-height:44px;height:6.4cqh}
+  .mid{background:linear-gradient(100deg,#E4EEF4,#F6E6EF);border:.2cqh solid var(--line);border-radius:2.4cqh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2cqh;padding:2.4cqh;text-align:center;min-height:0}
+  .mid .k{font-size:2.2cqh;letter-spacing:.14em;color:var(--muted);font-weight:800}
+  .mid .ico{font-size:13cqh;line-height:1}
+  .mid .place{font-size:5cqh;font-weight:800;color:var(--navy)}
+  .mid .sent{font-size:2.8cqh;line-height:1.35;background:rgba(255,255,255,.85);border-radius:1.6cqh;padding:1.6cqh 2cqh}
+  .mid .time{font-size:7cqh;font-weight:800;color:var(--navy);font-variant-numeric:tabular-nums;line-height:1}
+  .mid .time.done{color:var(--c-tempo)}
+  .bar{grid-column:1/4;display:flex;gap:1.4cqh;align-items:stretch}
+  .roll{flex:1.3;background:var(--navy);color:#fff;font-size:3.6cqh;font-weight:800;border-radius:2cqh;box-shadow:0 .6cqh 0 rgba(0,0,0,.18)}
+  .roll:active{transform:translateY(.4cqh)}
+  .tsel{display:flex;align-items:center;gap:.9cqh;background:var(--card);border:.2cqh solid var(--line);border-radius:1.8cqh;padding:0 1.4cqh}
+  .tsel b{font-size:2.2cqh;letter-spacing:.14em;color:var(--muted);margin-right:.4cqh}
+  .tsel button{background:var(--chip);border:.2cqh solid var(--chipline);font-size:2.6cqh;font-weight:800;min-height:44px;min-width:44px;height:6.6cqh;padding:0 1.4cqh}
+  .tsel button.sel{background:var(--navy);border-color:var(--navy);color:#fff}
+  #tStart{background:#2E7D5B;border-color:#2E7D5B;color:#fff;padding:0 2cqh}
+  .xbtn{background:var(--card);border:.2cqh solid var(--chipline);font-size:2.6cqh;font-weight:800;padding:0 2.4cqh;min-height:44px}
+  .xbtn.dark{background:#111;border-color:#111;color:#fff}
+  .pv-s{display:grid;grid-template-columns:1fr 1.2fr 1fr;gap:1cqh;width:100%;align-items:center;text-align:center}
+  .pv-s div{border-radius:1.4cqh;border:.2cqh solid var(--line);background:#fff;padding:2cqh 1cqh;font-weight:800;font-size:2.2cqh}
+  .pv-s strong{display:block;font-size:9cqh}
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+  <div class="top">
+    <div class="brand">
+      <span class="pdots" aria-hidden="true"><i style="background:#64A6BD"></i><i style="background:#90A8C3"></i><i style="background:#ADA7C9"></i><i style="background:#D7B9D5"></i><i style="background:#F4CAE0"></i></span>
+      <div><div class="title">Soliņa spēle</div><div class="subline">Teātra māksla · 4.–6. klase · Etīde: konflikts</div></div>
+    </div>
+    <div class="tools">
+      <button class="chip" id="soundBtn" aria-pressed="true">Skaņa: ieslēgta</button>
+      <button class="chip" id="helpBtn">? Palīdzība</button>
+      <button class="chip" id="homeBtn">Uz sākumu</button>
+    </div>
+  </div>
+
+  <div class="main">
+    <div class="who hid" id="wA" style="--cc:var(--ca)">
+      <div class="lab">TĒLS A</div>
+      <div class="body"><div class="k">GRIB</div><div class="g" id="gA"></div><div class="k">TAKTIKA</div><div class="t" id="tA"></div></div>
+      <div class="cover" aria-hidden="true"><b>A</b><span>Griba ir slepena</span></div>
+      <div class="btns"><button id="showA">👁 Parādīt</button><button id="tacA">↻ Cita taktika</button></div>
+    </div>
+    <div class="mid" aria-live="polite">
+      <div class="k">VIETA</div>
+      <div class="ico" id="pIco" aria-hidden="true"></div>
+      <div class="place" id="pName"></div>
+      <div class="sent" id="sent"></div>
+      <div class="time" id="time">01:00</div>
+    </div>
+    <div class="who hid" id="wB" style="--cc:var(--cb)">
+      <div class="lab">TĒLS B</div>
+      <div class="body"><div class="k">GRIB</div><div class="g" id="gB"></div><div class="k">TAKTIKA</div><div class="t" id="tB"></div></div>
+      <div class="cover" aria-hidden="true"><b>B</b><span>Griba ir slepena</span></div>
+      <div class="btns"><button id="showB">👁 Parādīt</button><button id="tacB">↻ Cita taktika</button></div>
+    </div>
+    <div class="bar">
+      <button class="roll" id="roll">🎲 Jauna situācija</button>
+      <div class="tsel" id="tsel"><b>LAIKS</b><button data-s="60" class="sel">1</button><button data-s="120">2</button><button id="tStart">▶ Sākt</button></div>
+      <button class="xbtn" id="allBtn">Atklāt abas gribas</button>
+      <button class="xbtn dark" id="darkBtn">◼ Tumšais ekrāns</button>
+    </div>
+  </div>
+
+  <div class="foot">
+    <div class="author">Interaktīvo rīku sagatavoja Mārupes novada teātra mākslas jomas koordinatore Jolanta Grosberga-Gernere</div>
+    <button class="fsbtn" id="fsBtn">Atvērt pilnekrāna režīmu</button>
+  </div>
+  <div class="start" id="start">
+    <div class="preview" aria-hidden="true">
+      <div class="pvhead"><span>TĒLS A · VIETA · TĒLS B</span><span>DIVAS GRIBAS</span></div>
+      <div class="pvbody"><div class="pv-s"><div style="color:#2E5C8A"><strong>A</strong>grib lasīt</div><div><strong>🌳</strong>Parka soliņš</div><div style="color:#B3262E"><strong>B</strong>grib dziedāt</div></div></div>
+    </div>
+    <div class="startcard">
+      <div class="sicon" aria-hidden="true">🪑</div>
+      <div class="ssub">Teātra māksla · 4.–6. klase</div>
+      <div class="stitle">Soliņa spēle</div>
+      <div class="stext">Divi tēli ir vienā vietā, un katram ir sava slepena griba. Gribas saduras, un rodas konflikts.</div>
+      <div class="shint">Ja pirmā taktika neizdodas, tēls izmēģina citu. Skatītāji vēro, kurš panāk savu un kā.</div>
+      <button class="sgo" id="startGo">Sākt</button>
+    </div>
+  </div>
+  <div class="help" id="help" role="dialog" aria-label="Palīdzība">
+    <button class="close" id="helpClose">Aizvērt</button>
+    <h2>Kā lietot Soliņa spēli</h2>
+    <ul>
+      <li><b>Jauna situācija:</b> rīks izlozē vietu un divas gribas. Gribas sākumā ir paslēptas.</li>
+      <li><b>Slepenā griba:</b> B pagriežas prom, A izlasa savu gribu (👁 Parādīt), tad tu to paslēp. Tas pats ar B.</li>
+      <li><b>Taktika:</b> veids, kā tēls cenšas panākt savu. Spēles vidū nospied „↻ Cita taktika”, un tēls to uzreiz izmēģina.</li>
+      <li><b>Laiks:</b> izvēlies 1 vai 2 minūtes un nospied „Sākt”. Kad laiks beidzas, atskan gongs.</li>
+      <li><b>Pēc spēles:</b> „Atklāt abas gribas”. Klase pārbauda teikumu „Tēls A grib …, bet tēls B grib …”.</li>
+      <li><b>Taustiņi:</b> <kbd>Enter</kbd> jauna situācija, <kbd>A</kbd> un <kbd>B</kbd> cita taktika, <kbd>T</kbd> tumšais ekrāns, <kbd>F</kbd> pilnekrāns.</li>
+      <li>Situācijas ir izdomātas. Konfliktu spēlē ar vārdiem un darbību, bez pieskāriena. Rīks neko nesaglabā.</li>
+    </ul>
+  </div>
+  <div class="toast" id="toast"></div>
+</div>
+<div class="darkscreen" id="dark"><div class="dhint">Klikšķini vai spied jebkuru taustiņu, lai atgrieztos</div><div class="dtime" id="dtime"></div></div>
+
+<script>
+(function(){
+  "use strict";
+  var $=function(id){return document.getElementById(id);};
+  /* ---------- Paziņojums ---------- */
+  var toast=$("toast"), toastT=null;
+  function note(msg){ toast.textContent=msg; toast.classList.add("show"); clearTimeout(toastT); toastT=setTimeout(function(){toast.classList.remove("show");},3800); }
+
+  /* ---------- Skaņa (tikai pēc lietotāja darbības) ---------- */
+  var soundOn=true, actx=null;
+  function ctx(){ if(!actx){ var C=window.AudioContext||window.webkitAudioContext; if(!C) return null; actx=new C(); } if(actx.state==="suspended") actx.resume(); return actx; }
+  function gong(){
+    if(!soundOn) return; var a=ctx(); if(!a) return;
+    var now=a.currentTime, master=a.createGain();
+    master.gain.setValueAtTime(0.0001,now); master.gain.exponentialRampToValueAtTime(0.5,now+0.02); master.gain.exponentialRampToValueAtTime(0.0001,now+3.2);
+    master.connect(a.destination);
+    [[196,1],[392,0.5],[523,0.3],[784,0.18],[1046,0.1]].forEach(function(p){ var o=a.createOscillator(), g=a.createGain(); o.type="sine"; o.frequency.value=p[0]; g.gain.value=p[1]; o.connect(g); g.connect(master); o.start(now); o.stop(now+3.3); });
+  }
+  var sbtn=$("soundBtn"); if(sbtn) sbtn.addEventListener("click",function(){ soundOn=!soundOn; this.setAttribute("aria-pressed",soundOn?"true":"false"); this.textContent=soundOn?"Skaņa: ieslēgta":"Skaņa: izslēgta"; if(soundOn) ctx(); });
+
+  /* ---------- Sākumekrāns ---------- */
+  var start=$("start");
+  $("startGo").addEventListener("click",function(){ ctx(); start.classList.add("hide"); });
+  $("homeBtn").addEventListener("click",function(){ help.classList.remove("show"); start.classList.remove("hide"); });
+
+  /* ---------- Palīdzība ---------- */
+  var help=$("help");
+  $("helpBtn").addEventListener("click",function(){ help.classList.add("show"); $("helpClose").focus(); });
+  $("helpClose").addEventListener("click",function(){ help.classList.remove("show"); });
+
+  /* ---------- Tumšais ekrāns ---------- */
+  var dark=$("dark");
+  function darkOn(){ dark.classList.add("show"); if(typeof render==="function") render(); }
+  function darkOff(){ dark.classList.remove("show"); }
+  dark.addEventListener("click",darkOff);
+
+  /* ---------- Pilnekrāns ---------- */
+  var fsBtn=$("fsBtn");
+  function fsEl(){ return document.fullscreenElement||document.webkitFullscreenElement||document.msFullscreenElement||null; }
+  function fsEnabled(){ return document.fullscreenEnabled||document.webkitFullscreenEnabled||document.msFullscreenEnabled; }
+  function toggleFs(){
+    var el=document.documentElement;
+    if(fsEl()){ (document.exitFullscreen||document.webkitExitFullscreen||document.msExitFullscreen).call(document); return; }
+    if(!fsEnabled()){ note("Pilnekrāns šajā lapā nav atļauts. Iegultnes kodā jābūt allow=\"fullscreen\" un allowfullscreen."); return; }
+    var req=el.requestFullscreen||el.webkitRequestFullscreen||el.msRequestFullscreen;
+    try{ var p=req.call(el); if(p&&p.catch) p.catch(function(){ note("Pārlūks neatļāva pilnekrānu."); }); }catch(e){ note("Pārlūks neatļāva pilnekrānu."); }
+  }
+  function fsLabel(){ fsBtn.textContent=fsEl()?"Iziet no pilnekrāna režīma":"Atvērt pilnekrāna režīmu"; }
+  fsBtn.addEventListener("click",toggleFs);
+  document.addEventListener("fullscreenchange",fsLabel);
+  document.addEventListener("webkitfullscreenchange",fsLabel);
+
+  /* Pēc peles klikšķa noņem fokusu, lai taustiņi strādā kā īsceļi */
+  document.addEventListener("click",function(e){ var b=e.target.closest&&e.target.closest("button"); if(b&&e.detail>0) b.blur(); });
+
+  /* Kopīgā taustiņu apstrāde; atgriež true, ja taustiņš jau apstrādāts */
+  function commonKeys(e){
+    if(dark.classList.contains("show")){ e.preventDefault(); darkOff(); return true; }
+    if(!start.classList.contains("hide")){ if(e.key==="Enter"&&e.target.id!=="startGo") start.classList.add("hide"); return true; }
+    if(e.key==="Escape"){ help.classList.remove("show"); var g=$("grid"); if(g) g.classList.remove("show"); return true; }
+    if(help.classList.contains("show")) return true;
+    var g2=$("grid"); if(g2&&g2.classList.contains("show")) return true;
+    if(e.target && e.target.tagName==="BUTTON" && (e.key==="Enter"||e.key===" ")) return true;
+    var k=e.key.toLowerCase();
+    if(k==="t"){ darkOn(); return true; }
+    if(k==="f"){ toggleFs(); return true; }
+    return false;
+  }
+
+
+  var SIT=[
+    ["🌳","Parka soliņš","apsēsties un mierīgi palasīt grāmatu","izmēģināt jaunu dziesmu, skaļi dziedot"],
+    ["🚏","Autobusa pietura","ieraudzīt, vai jau nāk autobuss","nofotografēties pie pieturas zīmes ar lielu lietussargu"],
+    ["🌳","Parka soliņš","pabarot baložus","mierīgi apēst sviestmaizi, lai baloži netraucētu"],
+    ["🏖️","Pludmale","uzcelt lielu smilšu pili","spēlēt bumbu tieši tajā vietā"],
+    ["📚","Bibliotēka","paņemt pēdējo grāmatu par dinozauriem","paņemt to pašu grāmatu"],
+    ["🪑","Jauns soliņš","nokrāsot soliņu","apsēsties un atpūsties"],
+    ["🍦","Saldējuma kiosks","ilgi un rūpīgi izvēlēties garšu","ātri nopirkt saldējumu, jo atiet autobuss"],
+    ["🎭","Teātra zāle","redzēt skatuvi","sēdēt pirmajā rindā ar lielu cepuri"],
+    ["🌳","Parka soliņš","noslēpt dāvanu draugam","atrast pazaudēto cimdu tieši tur"],
+    ["🖼️","Muzejs","ilgi aplūkot vienu gleznu","ātri apskatīt visu zāli līdz slēgšanai"]
+  ];
+  var TAC=["Lūdz pieklājīgi","Pierunā","Piedāvā maiņu","Izliekas","Gaida un vēro","Jautā padomu","Pajoko","Palīdz otram"];
+  var si=-1, ta=-1, tb=-1;
+  function rndTac(cur){ var r; do{ r=Math.floor(Math.random()*TAC.length); }while(r===cur); return r; }
+  function hideBoth(h){ $("wA").classList.toggle("hid",h); $("wB").classList.toggle("hid",h); $("showA").textContent=h?"👁 Parādīt":"👁 Paslēpt"; $("showB").textContent=h?"👁 Parādīt":"👁 Paslēpt"; }
+  function renderS(){ var s=SIT[si]; $("pIco").textContent=s[0]; $("pName").textContent=s[1]; $("gA").textContent=s[2]; $("gB").textContent=s[3]; $("tA").textContent=TAC[ta]; $("tB").textContent=TAC[tb];
+    $("sent").textContent=$("wA").classList.contains("hid")||$("wB").classList.contains("hid")?"Tēls A grib …, bet tēls B grib … Kurš panāks savu?":"Tēls A grib "+s[2]+", bet tēls B grib "+s[3]+"."; }
+  function roll(){ var r; do{ r=Math.floor(Math.random()*SIT.length); }while(r===si); si=r; ta=rndTac(-1); tb=rndTac(-1); hideBoth(true); resetT(); renderS(); }
+  function toggleW(id,btn){ var w=$(id), h=!w.classList.contains("hid"); w.classList.toggle("hid",h); $(btn).textContent=h?"👁 Parādīt":"👁 Paslēpt"; renderS(); }
+  $("showA").addEventListener("click",function(){ toggleW("wA","showA"); });
+  $("showB").addEventListener("click",function(){ toggleW("wB","showB"); });
+  function tacA(){ ta=rndTac(ta); renderS(); note("Tēls A maina taktiku: "+TAC[ta]); }
+  function tacB(){ tb=rndTac(tb); renderS(); note("Tēls B maina taktiku: "+TAC[tb]); }
+  $("tacA").addEventListener("click",tacA); $("tacB").addEventListener("click",tacB);
+  $("roll").addEventListener("click",roll);
+  $("allBtn").addEventListener("click",function(){ hideBoth(false); renderS(); });
+  $("darkBtn").addEventListener("click",darkOn);
+  /* Taimeris */
+  var total=60, left=60, running=false, endAt=0, iv=null, timeEl=$("time"), startBtn=$("tStart"), dtime=$("dtime");
+  function fmt(x){ x=Math.max(0,Math.ceil(x)); var m=Math.floor(x/60), r=x%60; return (m<10?"0":"")+m+":"+(r<10?"0":"")+r; }
+  function render(){ var t=fmt(left); timeEl.textContent=t; dtime.textContent=(running||left<total)?t:""; }
+  function stopRun(){ running=false; clearInterval(iv); iv=null; startBtn.textContent="▶ Sākt"; }
+  function resetT(){ stopRun(); left=total; timeEl.classList.remove("done"); render(); }
+  function tick(){ left=(endAt-Date.now())/1000; if(left<=0){ left=0; stopRun(); timeEl.classList.add("done"); gong(); note("Laiks beidzās. Atklājiet abas gribas."); } render(); }
+  startBtn.addEventListener("click",function(){
+    ctx();
+    if(running){ left=(endAt-Date.now())/1000; stopRun(); startBtn.textContent="▶ Turpināt"; render(); return; }
+    if(left<=0) left=total;
+    timeEl.classList.remove("done"); running=true; endAt=Date.now()+left*1000; iv=setInterval(tick,250); startBtn.textContent="❚❚ Pauze"; render();
+  });
+  $("tsel").querySelectorAll("button[data-s]").forEach(function(b){ b.addEventListener("click",function(){ $("tsel").querySelectorAll("button[data-s]").forEach(function(x){x.classList.remove("sel");}); b.classList.add("sel"); total=Number(b.dataset.s); resetT(); }); });
+  $("homeBtn").addEventListener("click",resetT);
+  document.addEventListener("keydown",function(e){
+    if(commonKeys(e)) return;
+    var k=e.key.toLowerCase();
+    if(e.key==="Enter") roll();
+    else if(k==="a") tacA();
+    else if(k==="b") tacB();
+  });
+  roll();
+})();
+</script>
+</body>
+</html>
